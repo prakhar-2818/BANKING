@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Meridian — Personal Banking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<div id="toast" class="toast" hidden></div>
+
+<!-- ============ MODAL OVERLAY (generic — used for PIN, receipts, new account, forgot password) ============ -->
+<div id="modalOverlay" class="modal-overlay" hidden>
+  <div class="modal-box" id="modalBox"></div>
+</div>
+
+<!-- ============ AUTH SCREEN ============ -->
+<section id="authScreen" class="auth-screen">
+  <div class="auth-brand">
+    <div class="ledger-lines" aria-hidden="true">
+      <div class="lline"></div><div class="lline"></div><div class="lline"></div>
+      <div class="lline"></div><div class="lline"></div><div class="lline"></div>
+      <div class="lline"></div><div class="lline"></div>
+    </div>
+    <div class="brand-mark">Meridian</div>
+    <h1>Every rupee,<br>accounted for.</h1>
+    <p class="brand-copy">A straightforward ledger for your everyday money — open an account, move funds, and see exactly where you stand.</p>
+    <div class="brand-foot">
+      <span class="foot-item"><strong>SB</strong> Savings — 4.0% p.a.</span>
+      <span class="foot-item"><strong>CA</strong> Current — ₹5,000 overdraft</span>
+      <span class="foot-item"><strong>🔒</strong> PIN-verified transfers &amp; withdrawals</span>
+    </div>
+  </div>
+
+  <div class="auth-form-panel">
+    <div class="auth-form-inner">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="login" role="tab">Log in</button>
+        <button class="tab" data-tab="register" role="tab">Open an account</button>
+      </div>
+
+      <!-- Login -->
+      <form id="loginForm" class="auth-form" autocomplete="off">
+        <label class="field">
+          <span>Username</span>
+          <input type="text" id="loginUsername" placeholder="e.g. admin" required />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </label>
+        <button type="submit" class="btn-primary">Log in</button>
+        <button type="button" id="forgotPasswordLink" class="link-btn">Forgot password?</button>
+        <p class="hint">Try the admin login — <strong>admin</strong> / <strong>admin123</strong></p>
+      </form>
+
+      <!-- Register -->
+      <form id="registerForm" class="auth-form" hidden autocomplete="off">
+        <label class="field">
+          <span>Full name</span>
+          <input type="text" id="regName" placeholder="Asha Rao" required />
+        </label>
+        <label class="field">
+          <span>Email</span>
+          <input type="email" id="regEmail" placeholder="asha@example.com" required />
+        </label>
+        <label class="field">
+          <span>Phone</span>
+          <input type="tel" id="regPhone" placeholder="10-digit mobile number" required />
+        </label>
+        <label class="field">
+          <span>Date of birth</span>
+          <input type="date" id="regDob" required />
+        </label>
+        <label class="field">
+          <span>Username</span>
+          <input type="text" id="regUsername" placeholder="asharao" required />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" id="regPassword" placeholder="At least 6 characters" required />
+        </label>
+        <label class="field">
+          <span>4-digit transaction PIN</span>
+          <input type="password" inputmode="numeric" maxlength="4" id="regPin" placeholder="Used to confirm transfers" required />
+        </label>
+
+        <span class="field-label">Account type</span>
+        <div class="radio-row">
+          <label class="radio-card">
+            <input type="radio" name="accountType" value="SAVINGS" checked />
+            <span class="radio-title">Savings</span>
+            <span class="radio-sub">4.0% p.a. · no minimum balance</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="accountType" value="CURRENT" />
+            <span class="radio-title">Current</span>
+            <span class="radio-sub">₹5,000 overdraft</span>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Account nickname (optional)</span>
+          <input type="text" id="regNickname" maxlength="24" placeholder="e.g. Salary Account" />
+        </label>
+        <label class="field">
+          <span>Opening deposit (optional)</span>
+          <input type="number" id="regOpening" min="0" step="0.01" placeholder="0.00" />
+        </label>
+        <button type="submit" class="btn-primary">Open account</button>
+      </form>
+
+      <p id="authError" class="error-text" hidden></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ APP SHELL ============ -->
+<section id="appShell" class="app-shell" hidden>
+  <header class="topbar">
+    <div class="brand-mark small">Meridian</div>
+    <nav class="tabbar" id="tabbar">
+      <button data-view="overview" class="tabbar-btn active" id="navOverview">Overview</button>
+      <button data-view="transfer" class="tabbar-btn" id="navTransfer">Transfer</button>
+      <button data-view="ledger" class="tabbar-btn" id="navLedger">Transactions</button>
+      <button data-view="profile" class="tabbar-btn" id="navProfile">Profile</button>
+      <button data-view="admin" class="tabbar-btn" id="navAdmin" hidden>Admin</button>
+    </nav>
+    <div class="user-pill">
+      <span id="userName">—</span>
+      <button id="logoutBtn" class="btn-ghost">Log out</button>
+    </div>
+  </header>
+
+  <div id="lastLoginBanner" class="last-login-banner" hidden></div>
+
+  <main id="mainContent">
+
+    <!-- Overview -->
+    <div id="view-overview" class="view active">
+      <div class="account-switcher" id="accountSwitcher"></div>
+      <div id="accountCardWrap"></div>
+      <div class="panel-grid">
+        <div class="panel">
+          <h2>Quick actions</h2>
+          <form id="depositForm" class="inline-form">
+            <input type="number" min="0.01" step="0.01" id="depositAmount" placeholder="Amount to deposit" required />
+            <button type="submit" class="btn-credit">Deposit</button>
+          </form>
+          <form id="withdrawForm" class="inline-form">
+            <input type="number" min="0.01" step="0.01" id="withdrawAmount" placeholder="Amount to withdraw" required />
+            <button type="submit" class="btn-debit">Withdraw</button>
+          </form>
+          <button type="button" id="openNewAccountBtn" class="btn-ghost small full-width">+ Open another account</button>
+        </div>
+        <div class="panel">
+          <h2>Recent activity</h2>
+          <div id="recentActivity" class="mini-ledger"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Transfer -->
+    <div id="view-transfer" class="view">
+      <h2>Transfer funds</h2>
+      <p class="view-sub">Send money to any account number on the Meridian ledger.</p>
+      <div class="transfer-grid">
+        <form id="transferForm" class="stack-form">
+          <label class="field">
+            <span>To account number</span>
+            <input type="text" id="transferTo" placeholder="SB12345678 or CA12345678" required />
+          </label>
+          <label class="field">
+            <span>Amount</span>
+            <input type="number" min="0.01" step="0.01" id="transferAmount" placeholder="0.00" required />
+          </label>
+          <label class="field">
+            <span>Note (optional)</span>
+            <input type="text" id="transferNote" placeholder="What's this for?" />
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="saveBeneficiary" />
+            <span>Save this account as a payee</span>
+          </label>
+          <button type="submit" class="btn-primary">Review &amp; send</button>
+        </form>
+        <div class="beneficiary-panel">
+          <h3 class="panel-subhead">Saved payees</h3>
+          <form id="addBeneficiaryForm" class="inline-form stacked">
+            <input type="text" id="newBeneficiaryName" placeholder="Payee name" />
+            <input type="text" id="newBeneficiaryAccount" placeholder="Account number" />
+            <button type="submit" class="btn-ghost small">Add</button>
+          </form>
+          <div id="beneficiaryList" class="beneficiary-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ledger -->
+    <div id="view-ledger" class="view">
+      <h2>Transaction ledger</h2>
+      <p class="view-sub">Every entry on your account, most recent first.</p>
+
+      <div class="ledger-filters">
+        <select id="filterType">
+          <option value="ALL">All types</option>
+          <option value="DEPOSIT">Deposits</option>
+          <option value="WITHDRAW">Withdrawals</option>
+          <option value="TRANSFER_IN">Transfers in</option>
+          <option value="TRANSFER_OUT">Transfers out</option>
+        </select>
+        <input type="date" id="filterFrom" />
+        <input type="date" id="filterTo" />
+        <input type="text" id="filterQuery" placeholder="Search note or reference" />
+        <button type="button" id="exportCsvBtn" class="btn-ghost small">Export CSV</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="ledger-table" id="ledgerTable">
+          <thead>
+            <tr><th>Date</th><th>Type</th><th>Note</th><th class="num">Amount</th><th class="num">Balance</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Profile & Security -->
+    <div id="view-profile" class="view">
+      <h2>Profile &amp; security</h2>
+      <p class="view-sub">Keep your details current and your account secure.</p>
+
+      <div class="panel-grid">
+        <div class="panel">
+          <h2>Personal details</h2>
+          <form id="profileForm" class="stack-form">
+            <label class="field"><span>Full name</span><input type="text" id="profileName" required /></label>
+            <label class="field"><span>Email</span><input type="email" id="profileEmail" required /></label>
+            <label class="field"><span>Phone</span><input type="tel" id="profilePhone" required /></label>
+            <button type="submit" class="btn-primary">Save changes</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h2>Change password</h2>
+          <form id="passwordForm" class="stack-form">
+            <label class="field"><span>Current password</span><input type="password" id="currentPassword" required /></label>
+            <label class="field"><span>New password</span><input type="password" id="newPassword" required /></label>
+            <button type="submit" class="btn-primary">Update password</button>
+          </form>
+
+          <h2 class="panel-second-head">Change PIN</h2>
+          <form id="pinForm" class="stack-form">
+            <label class="field"><span>Current password</span><input type="password" id="pinCurrentPassword" required /></label>
+            <label class="field"><span>New 4-digit PIN</span><input type="password" inputmode="numeric" maxlength="4" id="newPin" required /></label>
+            <button type="submit" class="btn-primary">Update PIN</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Admin -->
+    <div id="view-admin" class="view">
+      <h2>Bank overview</h2>
+      <div class="stats-row" id="statsRow"></div>
+
+      <h3>Customers &amp; accounts</h3>
+      <div class="table-wrap">
+        <table class="ledger-table" id="adminAccountsTable">
+          <thead>
+            <tr><th>Customer</th><th>Username</th><th>Account</th><th>Type</th><th class="num">Balance</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <h3>All transactions</h3>
+      <div class="table-wrap">
+        <table class="ledger-table" id="adminTxTable">
+          <thead>
+            <tr><th>Date</th><th>Account</th><th>Type</th><th>Note</th><th class="num">Amount</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</section>
+
+<script src="js/models.js"></script>
+<script src="js/exceptions.js"></script>
+<script src="js/validation.js"></script>
+<script src="js/accountGenerator.js"></script>
+<script src="js/dataStore.js"></script>
+<script src="js/bankService.js"></script>
+<script src="js/transactionService.js"></script>
+<script src="js/beneficiaryService.js"></script>
+<script src="js/loginService.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
